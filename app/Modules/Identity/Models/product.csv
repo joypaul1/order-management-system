@@ -1,0 +1,11 @@
+category,product_name,description,base_price,color,size,variant_price,quantity
+Pickup,Mahindra Maxximo HD,"Light commercial pickup",950000,White,Single Cabin,950000,10
+Pickup,Mahindra Maxximo HD,"Light commercial pickup",950000,Silver,Single Cabin,960000,5
+Pickup,Mahindra Maxximo HD,"Light commercial pickup",950000,,Double Cabin,1050000,3
+Truck,Dongfeng Captain T,"Medium duty truck",1850000,Blue,,1850000,4
+Truck,Dongfeng Captain T,"Medium duty truck",1850000,Red,,1865000,2
+Pickup,Tata Xenon,"Pickup demo product",1200000,White,Single Cabin,1200000,6
+Pickup,Tata Xenon,"Pickup demo product",1200000,Black,Double Cabin,1300000,3
+Truck,Eicher Pro 5016 HD,"Heavy duty truck",2500000,White,Standard Body,2500000,5
+Truck,Eicher Pro 5016 HD,"Heavy duty truck",2500000,Blue,Standard Body,2520000,3
+Truck,Eicher Pro 5016 HD,"Heavy duty truck",2500000,,Chassis Only,2400000,2
