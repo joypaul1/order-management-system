@@ -54,6 +54,20 @@ class AuthApiTest extends TestCase
         ]);
     }
 
+    public function test_public_registration_cannot_grant_a_staff_role(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name'                  => 'Wants Admin',
+            'email'                 => 'wants-admin@example.com',
+            'password'              => 'password',
+            'password_confirmation' => 'password',
+            'role'                  => 'admin',
+        ])->assertStatus(201);
+
+        $user = User::where('email', 'wants-admin@example.com')->firstOrFail();
+        $this->assertSame(['customer'], $user->roles->pluck('slug')->all());
+    }
+
     public function test_admin_can_login_and_receive_tokens(): void
     {
         $tokens = $this->loginUser('admin@example.com');

@@ -31,7 +31,13 @@ class OrderController extends Controller
 
     public function show(int $id)
     {
-        $order = Order::with('items')->findOrFail($id);
+        $user = Auth::user();
+
+        // Customers get 404 for someone else's order, so IDs reveal nothing
+        $order = Order::with('items')
+            ->when($user->hasRole('customer'), fn ($query) => $query->where('user_id', $user->id))
+            ->findOrFail($id);
+
         return response()->json($order);
     }
 

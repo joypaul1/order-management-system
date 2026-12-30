@@ -23,7 +23,6 @@ class AuthController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
-            'role'     => 'nullable|string|in:customer,vendor,admin',
         ]);
 
         $user = User::create([
@@ -33,8 +32,8 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
-        $roleSlug = $data['role'] ?? 'customer';
-        $role     = Role::where('slug', $roleSlug)->first();
+        // Public sign-up is always a customer; staff roles are never taken from the request
+        $role = Role::where('slug', 'customer')->first();
         if ($role) {
             $user->roles()->attach($role->id);
         }

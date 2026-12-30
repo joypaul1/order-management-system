@@ -8,6 +8,7 @@ use App\Modules\Sales\Events\OrderCreated;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Catalog\Services\InventoryService;
+use App\Modules\Shared\Exceptions\BusinessRuleException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,11 +27,14 @@ class CreateOrderAction
             $itemsInput = $payload['items'] ?? [];
 
             if (empty($itemsInput)) {
-                throw new \RuntimeException('Order must have at least one item');
+                throw new BusinessRuleException('Order must have at least one item');
             }
 
             $totalAmount = 0;
             $orderItems  = [];
+
+            // Lock variants in one fixed order, so two orders cannot deadlock each other
+            usort($itemsInput, fn ($a, $b) => $a['product_variant_id'] <=> $b['product_variant_id']);
 
             // Reserve stock
             foreach ($itemsInput as $item) {
@@ -42,7 +46,7 @@ class CreateOrderAction
                         ->findOrFail($item['product_variant_id']);
                 } else {
                     // optional: auto-pick base variant; for now require explicit id
-                    throw new \RuntimeException('product_variant_id is required');
+                    throw new BusinessRuleException('product_variant_id is required');
                 }
 
                 $qty       = (int) $item['quantity'];

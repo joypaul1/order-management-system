@@ -184,6 +184,50 @@ class OrderApiTest extends TestCase
         }
     }
 
+    public function test_customer_cannot_open_another_customers_order(): void
+    {
+        $order = Order::firstOrFail(); // seeded for customer@example.com
+        $owner = $this->loginUser('customer@example.com');
+        $this->getJson("/api/v1/orders/{$order->id}", ['Authorization' => 'Bearer ' . $owner['access']])->assertStatus(200);
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Other', 'email' => 'other@example.com',
+            'password' => 'password', 'password_confirmation' => 'password',
+        ])->assertStatus(201);
+        $other = $this->loginUser('other@example.com');
+        $this->getJson("/api/v1/orders/{$order->id}", ['Authorization' => 'Bearer ' . $other['access']])->assertStatus(404);
+    }
+
+    public function test_order_above_available_stock_is_refused_and_reserves_nothing(): void
+    {
+        $tokens    = $this->loginUser('customer@example.com');
+        $variant   = ProductVariant::with('inventory')->firstOrFail();
+        $available = $variant->inventory->availableQuantity();
+
+        // Two lines of the same variant that only fit one at a time
+        $line = ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => $available];
+        $this->postJson('/api/v1/orders', ['items' => [$line, ['quantity' => 1] + $line]], [
+            'Authorization' => 'Bearer ' . $tokens['access'],
+        ])->assertStatus(409);
+
+        $this->assertSame($available, $variant->inventory->fresh()->availableQuantity());
+    }
+
+    public function test_repeating_a_status_change_does_not_move_stock_twice(): void
+    {
+        $customer = $this->loginUser('customer@example.com');
+        $variant  = ProductVariant::with('inventory')->firstOrFail();
+        $before   = $variant->inventory->quantity;
+        $orderId  = $this->postJson('/api/v1/orders', ['items' => [
+            ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+        ]], ['Authorization' => 'Bearer ' . $customer['access']])->json('id');
+
+        $headers = ['Authorization' => 'Bearer ' . $this->loginUser('admin@example.com')['access']];
+        $this->postJson("/api/v1/orders/{$orderId}/status", ['status' => 'processing'], $headers)->assertStatus(200);
+        $this->postJson("/api/v1/orders/{$orderId}/status", ['status' => 'processing'], $headers)->assertStatus(409);
+        $this->assertSame($before - 1, $variant->inventory->fresh()->quantity);
+    }
+
     public function test_admin_can_list_all_orders(): void
     {
         $adminTokens = $this->loginUser('admin@example.com');

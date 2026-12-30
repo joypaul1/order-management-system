@@ -6,6 +6,7 @@ use App\Modules\Sales\Models\Order;
 use App\Modules\Sales\Events\OrderStatusUpdated;
 use App\Modules\Sales\Events\OrderCancelled;
 use App\Modules\Catalog\Services\InventoryService;
+use App\Modules\Shared\Exceptions\BusinessRuleException;
 use Illuminate\Support\Facades\DB;
 
 class UpdateOrderStatusAction
@@ -25,14 +26,15 @@ class UpdateOrderStatusAction
 
     public function execute(Order $order, string $newStatus): Order
     {
-        $oldStatus = $order->status;
+        return DB::transaction(function () use ($order, $newStatus) {
+            // Lock the order: a repeated request must see the new status, not move stock twice
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order->load(['items' => fn ($query) => $query->orderBy('product_variant_id'), 'items.variant']);
+            $oldStatus = $order->status;
 
-        if (! isset($this->workflow[$oldStatus]) ||
-            ! in_array($newStatus, $this->workflow[$oldStatus])) {
-            throw new \RuntimeException("Invalid status transition {$oldStatus} → {$newStatus}");
-        }
-
-        return DB::transaction(function () use ($order, $oldStatus, $newStatus) {
+            if (! in_array($newStatus, $this->workflow[$oldStatus] ?? [], true)) {
+                throw new BusinessRuleException("Invalid status transition {$oldStatus} → {$newStatus}");
+            }
             // inventory logic
             if ($oldStatus === 'pending' && $newStatus === 'processing') {
                 // deduct reserved stock
